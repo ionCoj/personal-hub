@@ -1,6 +1,6 @@
 import sqlite3
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI()
@@ -54,3 +54,21 @@ def add_task(task: TaskIn):
     new_id = cursor.lastrowid  # the id SQLite gave the new row
     conn.close()
     return {"id": new_id, "title": task.title, "list_name": task.list_name, "done": 0}
+
+class TaskUpdate(BaseModel):
+    done: bool
+
+
+@app.patch("/tasks/{task_id}")
+def update_task(task_id: int, update: TaskUpdate):
+    conn = connect()
+    cursor = conn.execute(
+        "UPDATE tasks SET done = ? WHERE id = ?",
+        (update.done, task_id),
+    )
+    conn.commit()
+    changed = cursor.rowcount  # how many rows the UPDATE changed
+    conn.close()
+    if changed == 0:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"id": task_id, "done": update.done}
